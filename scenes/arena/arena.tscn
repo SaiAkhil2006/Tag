@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://cw6te444lmvrc"]
 
 [ext_resource type="Script" path="res://scenes/arena/arena.gd" id="1_arena"]
-[ext_resource type="PackedScene" uid="uid://c8fj3rr3ntqrm" path="res://scenes/player/player.tscn" id="2_1qjuf"]
-[ext_resource type="PackedScene" path="res://scenes/arena/platform.tscn" id="3_plat"]
+[ext_resource type="PackedScene" path="res://scenes/arena/platform.tscn" id="2_plat"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3_hud"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_1qw8b"]
 size = Vector2(1280, 60)
@@ -13,11 +13,39 @@ size = Vector2(4000, 120)
 [node name="Arena" type="Node2D" unique_id=538870130]
 script = ExtResource("1_arena")
 
-[node name="SpawnPoint" type="Marker2D" parent="."]
+[node name="SpawnPoints" type="Node2D" parent="."]
+
+[node name="Spawn1" type="Marker2D" parent="SpawnPoints"]
 position = Vector2(120, 620)
 
-[node name="Player" parent="." unique_id=253301467 instance=ExtResource("2_1qjuf")]
-position = Vector2(120, 620)
+[node name="Spawn2" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(235, 620)
+
+[node name="Spawn3" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(350, 620)
+
+[node name="Spawn4" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(465, 620)
+
+[node name="Spawn5" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(580, 620)
+
+[node name="Spawn6" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(695, 620)
+
+[node name="Spawn7" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(810, 620)
+
+[node name="Spawn8" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(925, 620)
+
+[node name="Spawn9" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(1040, 620)
+
+[node name="Spawn10" type="Marker2D" parent="SpawnPoints"]
+position = Vector2(1155, 620)
+
+[node name="Players" type="Node2D" parent="."]
 
 [node name="Ground" type="StaticBody2D" parent="." unique_id=832652854]
 position = Vector2(640, 690)
@@ -32,19 +60,19 @@ offset_right = 640.0
 offset_bottom = 30.0
 color = Color(0.227451, 0.25098, 0.321569, 1)
 
-[node name="PlatformLeftLow" parent="." instance=ExtResource("3_plat")]
+[node name="PlatformLeftLow" parent="." instance=ExtResource("2_plat")]
 position = Vector2(300, 610)
 platform_size = Vector2(200, 20)
 
-[node name="PlatformCenterLeftMid" parent="." instance=ExtResource("3_plat")]
+[node name="PlatformCenterLeftMid" parent="." instance=ExtResource("2_plat")]
 position = Vector2(540, 555)
 platform_size = Vector2(180, 20)
 
-[node name="PlatformCenterRightHigh" parent="." instance=ExtResource("3_plat")]
+[node name="PlatformCenterRightHigh" parent="." instance=ExtResource("2_plat")]
 position = Vector2(760, 500)
 platform_size = Vector2(180, 20)
 
-[node name="PlatformRightLow" parent="." instance=ExtResource("3_plat")]
+[node name="PlatformRightLow" parent="." instance=ExtResource("2_plat")]
 position = Vector2(980, 610)
 platform_size = Vector2(200, 20)
 
@@ -53,3 +81,5 @@ position = Vector2(640, 860)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="FallZone"]
 shape = SubResource("RectangleShape2D_fall")
+
+[node name="HUD" parent="." instance=ExtResource("3_hud")]

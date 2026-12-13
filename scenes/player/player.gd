@@ -1,5 +1,25 @@
 extends CharacterBody2D
 
+# Player identity & input configuration
+@export_group("Player")
+@export var player_id: int = 1
+@export var player_color: Color = Color("#35B8E8"):
+	set(value):
+		player_color = value
+		queue_redraw()
+@export var input_prefix: String = ""
+@export var is_local_controlled: bool = true
+@export var is_it: bool = false:
+	set(value):
+		if is_it != value:
+			is_it = value
+			queue_redraw()
+@export var is_immune: bool = false:
+	set(value):
+		if is_immune != value:
+			is_immune = value
+			queue_redraw()
+
 # Movement configuration
 @export_group("Movement")
 @export var move_speed: float = 260.0
@@ -20,6 +40,29 @@ extends CharacterBody2D
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
 
+@onready var tag_detector: Area2D = get_node_or_null("TagDetector")
+
+
+func _ready() -> void:
+	if tag_detector:
+		tag_detector.area_entered.connect(_on_tag_detector_area_entered)
+
+
+func configure(id: int, color: Color, prefix: String = "", local: bool = true) -> void:
+	player_id = id
+	player_color = color
+	input_prefix = prefix
+	is_local_controlled = local
+	name = "Player%d" % id
+
+
+func set_it(value: bool) -> void:
+	is_it = value
+
+
+func set_immune(value: bool) -> void:
+	is_immune = value
+
 
 func _physics_process(delta: float) -> void:
 	var was_on_floor := is_on_floor()
@@ -32,6 +75,35 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	apply_gravity(delta * 0.5)
 	_handle_landing(was_on_floor)
+	_check_overlapping_tags()
+
+
+func _action_name(base: String) -> StringName:
+	return StringName(input_prefix + base)
+
+
+func _read_move_direction() -> float:
+	if not is_local_controlled:
+		return 0.0
+	var left := _action_name("move_left")
+	var right := _action_name("move_right")
+	if not InputMap.has_action(left) or not InputMap.has_action(right):
+		return 0.0
+	return Input.get_axis(left, right)
+
+
+func _is_jump_just_pressed() -> bool:
+	if not is_local_controlled:
+		return false
+	var jump := _action_name("jump")
+	return InputMap.has_action(jump) and Input.is_action_just_pressed(jump)
+
+
+func _is_jump_just_released() -> bool:
+	if not is_local_controlled:
+		return false
+	var jump := _action_name("jump")
+	return InputMap.has_action(jump) and Input.is_action_just_released(jump)
 
 
 func _update_timers(delta: float, on_floor: bool) -> void:
@@ -40,13 +112,14 @@ func _update_timers(delta: float, on_floor: bool) -> void:
 	else:
 		_coyote_timer = maxf(_coyote_timer - delta, 0.0)
 
-	if Input.is_action_just_pressed("jump"):
+	if _is_jump_just_pressed():
 		_jump_buffer_timer = jump_buffer_time
 	else:
 		_jump_buffer_timer = maxf(_jump_buffer_timer - delta, 0.0)
 
+
 func handle_horizontal_movement(delta: float) -> void:
-	var direction := Input.get_axis("move_left", "move_right")
+	var direction := _read_move_direction()
 	var on_floor := is_on_floor()
 	var accel := acceleration if on_floor else air_acceleration
 	var decel := deceleration if on_floor else air_deceleration
@@ -64,7 +137,7 @@ func handle_jump() -> void:
 		_coyote_timer = 0.0
 
 	# Releasing jump early cuts upward velocity.
-	if Input.is_action_just_released("jump") and velocity.y < 0.0:
+	if _is_jump_just_released() and velocity.y < 0.0:
 		velocity.y *= jump_cut_multiplier
 
 
@@ -90,8 +163,49 @@ func respawn_at(target_position: Vector2) -> void:
 	_jump_buffer_timer = 0.0
 
 
+func _check_overlapping_tags() -> void:
+	if not is_it or is_immune or tag_detector == null:
+		return
+	for area in tag_detector.get_overlapping_areas():
+		_try_tag_area(area)
+
+
+func _on_tag_detector_area_entered(area: Area2D) -> void:
+	_try_tag_area(area)
+
+
+func _try_tag_area(area: Area2D) -> void:
+	if not is_it or is_immune or area == null:
+		return
+	var other := area.get_parent() as CharacterBody2D
+	if other == null or other == self:
+		return
+	if not other.has_method("set_it") or other.get("is_it"):
+		return
+	var game_manager := get_node_or_null("/root/GameManager")
+	if game_manager and game_manager.has_method("try_tag"):
+		game_manager.try_tag(player_id, other.get("player_id"))
+
+
 func _draw() -> void:
 	draw_rect(
 		Rect2(-10, -16, 20, 32),
-		Color("#35B8E8")
+		player_color
 	)
+
+	if is_immune:
+		draw_rect(Rect2(-10, -16, 20, 32), Color(1.0, 1.0, 1.0, 0.28))
+		draw_rect(Rect2(-13, -19, 26, 38), Color("#FFFFFF"), false, 2.0)
+
+	if is_it:
+		var marker := PackedVector2Array([
+			Vector2(-7, -34),
+			Vector2(7, -34),
+			Vector2(0, -22),
+		])
+		draw_colored_polygon(marker, Color("#FF3B30"))
+		draw_polyline(
+			PackedVector2Array([Vector2(-7, -34), Vector2(7, -34), Vector2(0, -22), Vector2(-7, -34)]),
+			Color("#FFD700"),
+			1.5
+		)

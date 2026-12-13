@@ -4,6 +4,10 @@
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_1qw8b"]
 
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_tag"]
+radius = 12.0
+height = 34.0
+
 [node name="Player" type="CharacterBody2D" unique_id=253301467]
 script = ExtResource("1_8afob")
 
@@ -11,3 +15,9 @@ script = ExtResource("1_8afob")
 shape = SubResource("CapsuleShape2D_1qw8b")
 
 [node name="Polygon2D" type="Polygon2D" parent="." unique_id=935751300]
+
+[node name="TagDetector" type="Area2D" parent="."]
+monitorable = true
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="TagDetector"]
+shape = SubResource("CapsuleShape2D_tag")
