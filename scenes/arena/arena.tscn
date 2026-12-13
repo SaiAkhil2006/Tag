@@ -1,0 +1,41 @@
+[gd_scene format=3 uid="uid://cw6te444lmvrc"]
+
+[ext_resource type="PackedScene" uid="uid://c8fj3rr3ntqrm" path="res://scenes/player/player.tscn" id="1_1qjuf"]
+[ext_resource type="PackedScene" path="res://scenes/arena/platform.tscn" id="2_plat"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_1qw8b"]
+size = Vector2(1280, 60)
+
+[node name="Arena" type="Node2D" unique_id=538870130]
+
+[node name="Player" parent="." unique_id=253301467 instance=ExtResource("1_1qjuf")]
+position = Vector2(120, 620)
+
+[node name="Ground" type="StaticBody2D" parent="." unique_id=832652854]
+position = Vector2(640, 690)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Ground" unique_id=1835819048]
+shape = SubResource("RectangleShape2D_1qw8b")
+
+[node name="ColorRect" type="ColorRect" parent="Ground" unique_id=1887792359]
+offset_left = -640.0
+offset_top = -30.0
+offset_right = 640.0
+offset_bottom = 30.0
+color = Color(0.227451, 0.25098, 0.321569, 1)
+
+[node name="PlatformLeftLow" parent="." instance=ExtResource("2_plat")]
+position = Vector2(300, 610)
+platform_size = Vector2(200, 20)
+
+[node name="PlatformCenterLeftMid" parent="." instance=ExtResource("2_plat")]
+position = Vector2(540, 555)
+platform_size = Vector2(180, 20)
+
+[node name="PlatformCenterRightHigh" parent="." instance=ExtResource("2_plat")]
+position = Vector2(760, 500)
+platform_size = Vector2(180, 20)
+
+[node name="PlatformRightLow" parent="." instance=ExtResource("2_plat")]
+position = Vector2(980, 610)
+platform_size = Vector2(200, 20)
