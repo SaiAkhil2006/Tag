@@ -89,6 +89,8 @@ func _physics_process(delta: float) -> void:
 	var networked := _is_network_active()
 	if networked and not is_multiplayer_authority():
 		_interpolate_remote_state(delta)
+		if multiplayer.is_server():
+			_check_overlapping_tags()
 		return
 
 	var was_on_floor := is_on_floor()
@@ -250,8 +252,6 @@ func _on_tag_detector_area_entered(area: Area2D) -> void:
 
 
 func _try_tag_area(area: Area2D) -> void:
-	if _is_network_active() and not multiplayer.is_server():
-		return
 	if not is_it or is_immune or area == null:
 		return
 	var other := area.get_parent() as CharacterBody2D
@@ -260,8 +260,15 @@ func _try_tag_area(area: Area2D) -> void:
 	if not other.has_method("set_it") or other.get("is_it"):
 		return
 	var game_manager := get_node_or_null("/root/GameManager")
-	if game_manager and game_manager.has_method("try_tag"):
-		game_manager.try_tag(player_id, other.get("player_id"))
+	if game_manager == null:
+		return
+	var target_id: int = other.get("player_id")
+	if _is_network_active() and not multiplayer.is_server():
+		if is_multiplayer_authority() and game_manager.has_method("request_tag"):
+			game_manager.request_tag(target_id)
+		return
+	if game_manager.has_method("try_tag"):
+		game_manager.try_tag(player_id, target_id)
 
 
 func _draw() -> void:

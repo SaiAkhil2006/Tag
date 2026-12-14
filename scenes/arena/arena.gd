@@ -111,6 +111,7 @@ func _setup_networked_arena(nm: Node) -> void:
 
 	nm.peer_disconnected.connect(_on_network_peer_disconnected)
 	nm.server_disconnected.connect(_on_network_server_disconnected)
+	nm.network_disconnected.connect(_on_network_server_disconnected)
 
 	if nm.is_host():
 		if not nm.all_peers_arena_ready.is_connected(spawn_network_players):
@@ -188,14 +189,22 @@ func _on_players_child_exiting(node: Node) -> void:
 func _on_network_peer_disconnected(net_peer_id: int) -> void:
 	if not multiplayer.is_server():
 		return
+	var game_manager := get_node_or_null("/root/GameManager")
 	for p in players.duplicate():
 		if is_instance_valid(p) and p.get("peer_id") == net_peer_id:
+			var pid: int = p.get("player_id") if p.get("player_id") != null else 0
+			if game_manager and game_manager.has_method("unregister_player"):
+				game_manager.unregister_player(pid)
 			players.erase(p)
 			p.queue_free()
 
 
 func _on_network_server_disconnected() -> void:
-	get_tree().change_scene_to_file("res://scenes/ui/network_menu.tscn")
+	if not is_inside_tree():
+		return
+	var tree := get_tree()
+	if tree and tree.current_scene == self:
+		tree.change_scene_to_file("res://scenes/ui/network_menu.tscn")
 
 
 func _on_fall_zone_body_entered(body: Node2D) -> void:

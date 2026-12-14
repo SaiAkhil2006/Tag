@@ -12,6 +12,7 @@ signal match_results_ready(results: Dictionary)
 
 @export var immunity_duration: float = 2.0
 @export var match_duration: float = 180.0
+@export var max_tag_distance: float = 64.0
 
 var current_it_player_id: int = -1
 var scores: Dictionary = {}
@@ -33,9 +34,15 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if _is_network_active() and not multiplayer.is_server():
+		_tick_client_immunity_display(delta)
 		return
 	_update_immunity_timers(delta)
 	_update_match_timer(delta)
+
+
+func _tick_client_immunity_display(delta: float) -> void:
+	for id in immunity_timers.keys():
+		immunity_timers[id] = maxf(float(immunity_timers[id]) - delta, 0.0)
 
 
 func _is_network_active() -> bool:
@@ -61,6 +68,8 @@ func _update_immunity_timers(delta: float) -> void:
 		if is_instance_valid(p) and p.has_method("set_immune"):
 			p.set_immune(false)
 		immunity_expired.emit(id)
+		if _is_network_active() and multiplayer.is_server():
+			_rpc_sync_immunity_expired.rpc(id)
 
 
 func _update_match_timer(delta: float) -> void:
@@ -100,6 +109,19 @@ func start_match() -> void:
 		_rpc_sync_match_started.rpc(match_duration)
 
 
+func reset_match_state() -> void:
+	match_active = false
+	match_time_remaining = match_duration
+	current_it_player_id = -1
+	_last_tag_physics_frame = -1
+	_last_displayed_second = -1
+	_registered_players.clear()
+	scores.clear()
+	it_time_by_player.clear()
+	immunity_timers.clear()
+	last_match_results.clear()
+
+
 func register_players(player_list: Array) -> void:
 	_registered_players.clear()
 	scores.clear()
@@ -122,6 +144,27 @@ func register_players(player_list: Array) -> void:
 			p.set_immune(false)
 
 	scores_changed.emit(scores.duplicate())
+	if _is_network_active() and multiplayer.is_server():
+		_rpc_sync_initial_state.rpc(current_it_player_id, scores)
+
+
+func unregister_player(player_id: int) -> void:
+	if _is_network_active() and not multiplayer.is_server():
+		return
+	if player_id <= 0:
+		return
+	_registered_players.erase(player_id)
+	if immunity_timers.has(player_id):
+		immunity_timers.erase(player_id)
+		if _is_network_active() and multiplayer.is_server():
+			_rpc_sync_immunity_expired.rpc(player_id)
+	if current_it_player_id == player_id:
+		if match_active and not _registered_players.is_empty():
+			select_random_it()
+		else:
+			current_it_player_id = -1
+			if _is_network_active() and multiplayer.is_server():
+				_rpc_sync_it_player.rpc(-1, player_id)
 
 
 func select_random_it() -> int:
@@ -149,6 +192,29 @@ func set_it_player(new_it_id: int) -> void:
 
 	if current_it_player_id != previous_id:
 		it_changed.emit(current_it_player_id, previous_id)
+		if _is_network_active() and multiplayer.is_server():
+			_rpc_sync_it_player.rpc(current_it_player_id, previous_id)
+
+
+func request_tag(target_id: int) -> void:
+	if not _is_network_active():
+		if current_it_player_id != -1:
+			try_tag(current_it_player_id, target_id)
+		return
+	if multiplayer.is_server():
+		var nm := get_node_or_null("/root/NetworkManager")
+		var host_player_id: int = nm.get_player_id_for_peer(1) if nm else 1
+		try_tag(host_player_id, target_id)
+	else:
+		_rpc_request_tag.rpc_id(1, target_id)
+
+
+func _is_within_tag_distance(tagger_id: int, target_id: int) -> bool:
+	var tagger_node := _registered_players.get(tagger_id, null) as Node2D
+	var target_node := _registered_players.get(target_id, null) as Node2D
+	if not is_instance_valid(tagger_node) or not is_instance_valid(target_node):
+		return false
+	return tagger_node.global_position.distance_to(target_node.global_position) <= max_tag_distance
 
 
 func try_tag(tagger_id: int, target_id: int) -> bool:
@@ -164,6 +230,8 @@ func try_tag(tagger_id: int, target_id: int) -> bool:
 		return false
 	if is_player_immune(tagger_id) or is_player_immune(target_id):
 		return false
+	if not _is_within_tag_distance(tagger_id, target_id):
+		return false
 
 	var frame := Engine.get_physics_frames()
 	if _last_tag_physics_frame == frame:
@@ -178,6 +246,8 @@ func try_tag(tagger_id: int, target_id: int) -> bool:
 
 	_grant_immunity(target_id)
 	player_tagged.emit(tagger_id, target_id)
+	if _is_network_active() and multiplayer.is_server():
+		_rpc_sync_tag_event.rpc(tagger_id, target_id, scores, immunity_duration)
 	return true
 
 
@@ -295,3 +365,55 @@ func _rpc_sync_match_ended(results: Dictionary) -> void:
 	last_match_results = results
 	match_ended.emit()
 	match_results_ready.emit(last_match_results)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_request_tag(target_id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender_id := multiplayer.get_remote_sender_id()
+	if sender_id <= 0:
+		return
+	var nm := get_node_or_null("/root/NetworkManager")
+	if nm == null or not nm.connected_peers.has(sender_id):
+		return
+	var tagger_id: int = nm.get_player_id_for_peer(sender_id)
+	if tagger_id <= 0:
+		return
+	try_tag(tagger_id, target_id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_sync_initial_state(it_id: int, initial_scores: Dictionary) -> void:
+	current_it_player_id = it_id
+	scores = initial_scores.duplicate()
+	immunity_timers.clear()
+	scores_changed.emit(scores.duplicate())
+	if it_id != -1:
+		it_changed.emit(it_id, -1)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_sync_it_player(new_it_id: int, previous_it_id: int) -> void:
+	current_it_player_id = new_it_id
+	if new_it_id != previous_it_id:
+		it_changed.emit(new_it_id, previous_it_id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_sync_tag_event(tagger_id: int, target_id: int, updated_scores: Dictionary, granted_immunity: float) -> void:
+	current_it_player_id = target_id
+	scores = updated_scores.duplicate()
+	if granted_immunity > 0.0:
+		immunity_timers[target_id] = granted_immunity
+		immunity_started.emit(target_id, granted_immunity)
+	score_updated.emit(tagger_id, int(scores.get(tagger_id, 0)))
+	scores_changed.emit(scores.duplicate())
+	player_tagged.emit(tagger_id, target_id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_sync_immunity_expired(player_id: int) -> void:
+	if immunity_timers.has(player_id):
+		immunity_timers.erase(player_id)
+	immunity_expired.emit(player_id)

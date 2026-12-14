@@ -49,6 +49,20 @@ text = "Play Local"
 [node name="HSeparator" type="HSeparator" parent="CenterContainer/PanelContainer/VBoxContainer"]
 layout_mode = 2
 
+[node name="NameRow" type="HBoxContainer" parent="CenterContainer/PanelContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NameLabel" type="Label" parent="CenterContainer/PanelContainer/VBoxContainer/NameRow"]
+layout_mode = 2
+text = "Name:"
+
+[node name="PlayerNameInput" type="LineEdit" parent="CenterContainer/PanelContainer/VBoxContainer/NameRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Player name (optional)"
+max_length = 16
+
 [node name="AddressRow" type="HBoxContainer" parent="CenterContainer/PanelContainer/VBoxContainer"]
 layout_mode = 2
 theme_override_constants/separation = 8
@@ -71,6 +85,47 @@ custom_minimum_size = Vector2(88, 0)
 layout_mode = 2
 placeholder_text = "7777"
 
+[node name="RoomRow" type="HBoxContainer" parent="CenterContainer/PanelContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RoomLabel" type="Label" parent="CenterContainer/PanelContainer/VBoxContainer/RoomRow"]
+layout_mode = 2
+text = "Room ID:"
+
+[node name="RoomIdInput" type="LineEdit" parent="CenterContainer/PanelContainer/VBoxContainer/RoomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "6-char code to join (e.g. K7M9Q2)"
+max_length = 6
+
+[node name="JoinSetupActions" type="HBoxContainer" parent="CenterContainer/PanelContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ConnectButton" type="Button" parent="CenterContainer/PanelContainer/VBoxContainer/JoinSetupActions"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Connect"
+
+[node name="BackButton" type="Button" parent="CenterContainer/PanelContainer/VBoxContainer/JoinSetupActions"]
+layout_mode = 2
+text = "Back"
+
+[node name="RoomInfoRow" type="HBoxContainer" parent="CenterContainer/PanelContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RoomCodeLabel" type="Label" parent="CenterContainer/PanelContainer/VBoxContainer/RoomInfoRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Room: None"
+
+[node name="CopyRoomIdButton" type="Button" parent="CenterContainer/PanelContainer/VBoxContainer/RoomInfoRow"]
+layout_mode = 2
+disabled = true
+text = "Copy Room ID"
+
 [node name="NetworkButtons" type="HBoxContainer" parent="CenterContainer/PanelContainer/VBoxContainer"]
 layout_mode = 2
 theme_override_constants/separation = 8
@@ -90,8 +145,32 @@ layout_mode = 2
 disabled = true
 text = "Disconnect"
 
-[node name="StartMatchButton" type="Button" parent="CenterContainer/PanelContainer/VBoxContainer"]
+[node name="LobbyHeaderLabel" type="Label" parent="CenterContainer/PanelContainer/VBoxContainer"]
 layout_mode = 2
+text = "Lobby Players (0/10):"
+
+[node name="LobbyScroll" type="ScrollContainer" parent="CenterContainer/PanelContainer/VBoxContainer"]
+custom_minimum_size = Vector2(0, 140)
+layout_mode = 2
+
+[node name="PlayerListContainer" type="VBoxContainer" parent="CenterContainer/PanelContainer/VBoxContainer/LobbyScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="LobbyActions" type="HBoxContainer" parent="CenterContainer/PanelContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ReadyButton" type="Button" parent="CenterContainer/PanelContainer/VBoxContainer/LobbyActions"]
+layout_mode = 2
+size_flags_horizontal = 3
+disabled = true
+text = "Ready"
+
+[node name="StartMatchButton" type="Button" parent="CenterContainer/PanelContainer/VBoxContainer/LobbyActions"]
+layout_mode = 2
+size_flags_horizontal = 3
 disabled = true
 text = "Start Match"
 
