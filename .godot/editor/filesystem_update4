@@ -1,6 +1,0 @@
-res://scenes/arena/arena.tscn
-res://scenes/player/player.gd
-res://scenes/player/player.tscn
-res://scenes/arena/arena.gd
-res://scripts/managers/game_manager.gd
-res://scenes/ui/hud.gd

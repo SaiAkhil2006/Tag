@@ -32,8 +32,15 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _is_network_active() and not multiplayer.is_server():
+		return
 	_update_immunity_timers(delta)
 	_update_match_timer(delta)
+
+
+func _is_network_active() -> bool:
+	var nm := get_node_or_null("/root/NetworkManager")
+	return nm != null and nm.is_network_active()
 
 
 func _update_immunity_timers(delta: float) -> void:
@@ -69,12 +76,16 @@ func _update_match_timer(delta: float) -> void:
 	if display_second != _last_displayed_second:
 		_last_displayed_second = display_second
 		match_timer_updated.emit(display_second)
+		if _is_network_active() and multiplayer.is_server():
+			_rpc_sync_match_timer.rpc(display_second, match_time_remaining)
 
 	if match_time_remaining <= 0.0:
 		match_active = false
 		last_match_results = calculate_match_results()
 		match_ended.emit()
 		match_results_ready.emit(last_match_results)
+		if _is_network_active() and multiplayer.is_server():
+			_rpc_sync_match_ended.rpc(last_match_results)
 
 
 func start_match() -> void:
@@ -85,6 +96,8 @@ func start_match() -> void:
 		it_time_by_player[id] = 0.0
 	_last_displayed_second = ceili(match_time_remaining)
 	match_timer_updated.emit(_last_displayed_second)
+	if _is_network_active() and multiplayer.is_server():
+		_rpc_sync_match_started.rpc(match_duration)
 
 
 func register_players(player_list: Array) -> void:
@@ -139,6 +152,8 @@ func set_it_player(new_it_id: int) -> void:
 
 
 func try_tag(tagger_id: int, target_id: int) -> bool:
+	if _is_network_active() and not multiplayer.is_server():
+		return false
 	if not match_active:
 		return false
 	if tagger_id == target_id:
@@ -254,3 +269,29 @@ func get_it_player() -> CharacterBody2D:
 
 func set_random_seed(seed_value: int) -> void:
 	_rng.seed = seed_value
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_sync_match_started(duration: float) -> void:
+	match_duration = duration
+	match_time_remaining = duration
+	match_active = true
+	last_match_results.clear()
+	_last_displayed_second = ceili(match_time_remaining)
+	match_timer_updated.emit(_last_displayed_second)
+
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func _rpc_sync_match_timer(seconds_remaining: int, exact_remaining: float) -> void:
+	match_time_remaining = exact_remaining
+	_last_displayed_second = seconds_remaining
+	match_timer_updated.emit(seconds_remaining)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_sync_match_ended(results: Dictionary) -> void:
+	match_active = false
+	match_time_remaining = 0.0
+	last_match_results = results
+	match_ended.emit()
+	match_results_ready.emit(last_match_results)

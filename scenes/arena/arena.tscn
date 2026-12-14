@@ -47,6 +47,9 @@ position = Vector2(1155, 620)
 
 [node name="Players" type="Node2D" parent="."]
 
+[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="."]
+spawn_path = NodePath("../Players")
+
 [node name="Ground" type="StaticBody2D" parent="." unique_id=832652854]
 position = Vector2(640, 690)
 

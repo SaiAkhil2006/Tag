@@ -21,3 +21,9 @@ monitorable = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="TagDetector"]
 shape = SubResource("CapsuleShape2D_tag")
+
+[node name="MovementSynchronizer" type="MultiplayerSynchronizer" parent="."]
+root_path = NodePath("..")
+
+[node name="VisualSynchronizer" type="MultiplayerSynchronizer" parent="."]
+root_path = NodePath("..")

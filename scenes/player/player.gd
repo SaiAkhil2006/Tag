@@ -3,6 +3,7 @@ extends CharacterBody2D
 # Player identity & input configuration
 @export_group("Player")
 @export var player_id: int = 1
+@export var peer_id: int = 0
 @export var player_color: Color = Color("#35B8E8"):
 	set(value):
 		player_color = value
@@ -37,23 +38,43 @@ extends CharacterBody2D
 @export var coyote_time: float = 0.12
 @export var jump_buffer_time: float = 0.12
 
+# Network synchronization
+@export_group("Network")
+@export var sync_position: Vector2 = Vector2.ZERO
+@export var sync_velocity: Vector2 = Vector2.ZERO
+@export var interpolation_speed: float = 18.0
+@export var snap_distance: float = 150.0
+
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
 
 @onready var tag_detector: Area2D = get_node_or_null("TagDetector")
+@onready var movement_synchronizer: MultiplayerSynchronizer = get_node_or_null("MovementSynchronizer")
+@onready var visual_synchronizer: MultiplayerSynchronizer = get_node_or_null("VisualSynchronizer")
+
+
+func _enter_tree() -> void:
+	_configure_synchronizers()
 
 
 func _ready() -> void:
+	sync_position = global_position
+	_configure_synchronizers()
 	if tag_detector:
 		tag_detector.area_entered.connect(_on_tag_detector_area_entered)
 
 
-func configure(id: int, color: Color, prefix: String = "", local: bool = true) -> void:
+func configure(id: int, color: Color, prefix: String = "", local: bool = true, net_peer_id: int = 0) -> void:
 	player_id = id
+	peer_id = net_peer_id
 	player_color = color
 	input_prefix = prefix
 	is_local_controlled = local
 	name = "Player%d" % id
+	if net_peer_id > 0:
+		set_multiplayer_authority(net_peer_id)
+		if visual_synchronizer:
+			visual_synchronizer.set_multiplayer_authority(1)
 
 
 func set_it(value: bool) -> void:
@@ -65,6 +86,11 @@ func set_immune(value: bool) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	var networked := _is_network_active()
+	if networked and not is_multiplayer_authority():
+		_interpolate_remote_state(delta)
+		return
+
 	var was_on_floor := is_on_floor()
 
 	_update_timers(delta, was_on_floor)
@@ -75,7 +101,54 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	apply_gravity(delta * 0.5)
 	_handle_landing(was_on_floor)
-	_check_overlapping_tags()
+
+	if networked:
+		sync_position = global_position
+		sync_velocity = velocity
+		if multiplayer.is_server():
+			_check_overlapping_tags()
+	else:
+		_check_overlapping_tags()
+
+
+func _is_network_active() -> bool:
+	var nm := get_node_or_null("/root/NetworkManager")
+	return nm != null and nm.is_network_active()
+
+
+func _interpolate_remote_state(delta: float) -> void:
+	if global_position.distance_to(sync_position) > snap_distance:
+		global_position = sync_position
+	else:
+		global_position = global_position.lerp(sync_position, clampf(delta * interpolation_speed, 0.0, 1.0))
+	velocity = sync_velocity
+
+
+func _configure_synchronizers() -> void:
+	var move_sync := get_node_or_null("MovementSynchronizer") as MultiplayerSynchronizer
+	if move_sync:
+		if move_sync.replication_config == null:
+			var move_cfg := SceneReplicationConfig.new()
+			for prop in [NodePath(".:sync_position"), NodePath(".:sync_velocity")]:
+				move_cfg.add_property(prop)
+				move_cfg.property_set_replication_mode(prop, SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
+				move_cfg.property_set_sync(prop, true)
+				move_cfg.property_set_spawn(prop, true)
+			move_sync.replication_config = move_cfg
+		if peer_id > 0:
+			move_sync.set_multiplayer_authority(peer_id)
+
+	var vis_sync := get_node_or_null("VisualSynchronizer") as MultiplayerSynchronizer
+	if vis_sync:
+		if vis_sync.replication_config == null:
+			var vis_cfg := SceneReplicationConfig.new()
+			for prop in [NodePath(".:is_it"), NodePath(".:is_immune")]:
+				vis_cfg.add_property(prop)
+				vis_cfg.property_set_replication_mode(prop, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+				vis_cfg.property_set_sync(prop, true)
+				vis_cfg.property_set_spawn(prop, true)
+			vis_sync.replication_config = vis_cfg
+		vis_sync.set_multiplayer_authority(1)
 
 
 func _action_name(base: String) -> StringName:
@@ -158,7 +231,9 @@ func _handle_landing(was_on_floor: bool) -> void:
 
 func respawn_at(target_position: Vector2) -> void:
 	global_position = target_position
+	sync_position = target_position
 	velocity = Vector2.ZERO
+	sync_velocity = Vector2.ZERO
 	_coyote_timer = 0.0
 	_jump_buffer_timer = 0.0
 
@@ -175,6 +250,8 @@ func _on_tag_detector_area_entered(area: Area2D) -> void:
 
 
 func _try_tag_area(area: Area2D) -> void:
+	if _is_network_active() and not multiplayer.is_server():
+		return
 	if not is_it or is_immune or area == null:
 		return
 	var other := area.get_parent() as CharacterBody2D
