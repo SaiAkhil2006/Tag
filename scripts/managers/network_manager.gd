@@ -5,6 +5,7 @@ const DEFAULT_ADDRESS: String = "127.0.0.1"
 const MAX_PLAYERS: int = 10
 const SERVER_PEER_ID: int = 1
 const ARENA_SCENE_PATH: String = "res://scenes/arena/arena.tscn"
+const MENU_SCENE_PATH: String = "res://scenes/ui/network_menu.tscn"
 const ROOM_ID_LENGTH: int = 6
 const ROOM_ID_CHARS: String = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const MAX_PLAYER_NAME_LENGTH: int = 16
@@ -341,6 +342,21 @@ func start_network_match() -> void:
 	_enter_arena_local(peer_player_ids, current_room_id)
 
 
+func return_to_lobby() -> void:
+	if not is_host() or room_state != RoomState.IN_MATCH:
+		return
+	room_state = RoomState.LOBBY
+	_reset_all_ready_states()
+	_arena_ready_peers.clear()
+	_match_spawn_started = false
+	var snapshot := get_room_info()
+	for pid in connected_peers.keys():
+		var target_id := int(pid)
+		if target_id != SERVER_PEER_ID:
+			_rpc_return_to_lobby.rpc_id(target_id, snapshot)
+	_return_to_lobby_local(snapshot)
+
+
 func notify_arena_ready() -> void:
 	if not is_network_active():
 		return
@@ -466,7 +482,30 @@ func _enter_arena_local(final_map: Dictionary, room_id: String) -> void:
 		current_room_id = room_id
 	room_state = RoomState.IN_MATCH
 	room_updated.emit(get_room_info())
-	get_tree().change_scene_to_file(ARENA_SCENE_PATH)
+	var tree := get_tree()
+	if tree == null:
+		return
+	var cur := tree.current_scene
+	if cur != null and cur.scene_file_path == ARENA_SCENE_PATH:
+		return
+	tree.change_scene_to_file(ARENA_SCENE_PATH)
+
+
+func _return_to_lobby_local(room_info: Dictionary) -> void:
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_method("reset_match_state"):
+		gm.reset_match_state()
+	_apply_room_snapshot(room_info)
+	room_updated.emit(get_room_info())
+	lobby_updated.emit(get_lobby_members())
+	status_changed.emit("Returned to Room %s lobby." % current_room_id)
+	var tree := get_tree()
+	if tree == null:
+		return
+	var cur := tree.current_scene
+	if cur != null and cur.scene_file_path == MENU_SCENE_PATH:
+		return
+	tree.change_scene_to_file(MENU_SCENE_PATH)
 
 
 func _on_peer_connected(id: int) -> void:
@@ -643,6 +682,13 @@ func _rpc_enter_arena(final_map: Dictionary, room_id: String = "") -> void:
 	if current_room_id.is_empty():
 		return
 	_enter_arena_local(final_map, room_id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_return_to_lobby(room_info: Dictionary) -> void:
+	if current_room_id.is_empty():
+		return
+	_return_to_lobby_local(room_info)
 
 
 @rpc("any_peer", "call_local", "reliable")

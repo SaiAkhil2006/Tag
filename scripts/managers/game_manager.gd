@@ -346,6 +346,7 @@ func _rpc_sync_match_started(duration: float) -> void:
 	match_duration = duration
 	match_time_remaining = duration
 	match_active = true
+	immunity_timers.clear()
 	last_match_results.clear()
 	_last_displayed_second = ceili(match_time_remaining)
 	match_timer_updated.emit(_last_displayed_second)

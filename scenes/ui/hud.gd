@@ -4,6 +4,7 @@ extends CanvasLayer
 @onready var results_panel: PanelContainer = $ResultsPanel
 @onready var winner_label: Label = $ResultsPanel/VBoxContainer/WinnerLabel
 @onready var stats_label: Label = $ResultsPanel/VBoxContainer/StatsLabel
+@onready var return_to_lobby_button: Button = get_node_or_null("ResultsPanel/VBoxContainer/ReturnToLobbyButton")
 
 var update_count: int = 0
 
@@ -11,6 +12,8 @@ var update_count: int = 0
 func _ready() -> void:
 	if results_panel:
 		results_panel.visible = false
+	if return_to_lobby_button:
+		return_to_lobby_button.pressed.connect(_on_return_to_lobby_pressed)
 
 	var gm := get_node_or_null("/root/GameManager")
 	if gm:
@@ -65,7 +68,32 @@ func _on_match_results_ready(results: Dictionary) -> void:
 			lines.append("P%d: %.1fs IT | %d %s%s" % [id, it_time, tags, tag_word, crown])
 		stats_label.text = "\n".join(lines)
 
+	if return_to_lobby_button:
+		var nm := get_node_or_null("/root/NetworkManager")
+		if nm and nm.is_network_active():
+			if nm.is_host():
+				return_to_lobby_button.text = "Return to Lobby"
+				return_to_lobby_button.disabled = false
+			else:
+				return_to_lobby_button.text = "Waiting for host..."
+				return_to_lobby_button.disabled = true
+		else:
+			return_to_lobby_button.text = "Back to Menu"
+			return_to_lobby_button.disabled = false
+
 	results_panel.visible = true
+
+
+func _on_return_to_lobby_pressed() -> void:
+	var nm := get_node_or_null("/root/NetworkManager")
+	if nm and nm.is_network_active():
+		if nm.is_host():
+			nm.return_to_lobby()
+		return
+	var gm := get_node_or_null("/root/GameManager")
+	if gm and gm.has_method("reset_match_state"):
+		gm.reset_match_state()
+	get_tree().change_scene_to_file("res://scenes/ui/network_menu.tscn")
 
 
 func _update_label(seconds_remaining: int) -> void:
