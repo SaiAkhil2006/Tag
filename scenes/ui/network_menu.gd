@@ -54,6 +54,23 @@ func _ready() -> void:
 	start_match_button.pressed.connect(_on_start_match_pressed)
 	copy_room_id_button.pressed.connect(_on_copy_room_id_pressed)
 
+	for button in [
+		play_local_button,
+		host_button,
+		join_button,
+		connect_button,
+		back_button,
+		disconnect_button,
+		ready_button,
+		start_match_button,
+		copy_room_id_button,
+	]:
+		button.pressed.connect(_on_menu_button_pressed)
+
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_menu_music"):
+		am.play_menu_music()
+
 	NetworkManager.status_changed.connect(_on_status_changed)
 	NetworkManager.peers_updated.connect(_on_peers_updated)
 	NetworkManager.room_created.connect(_on_room_entered)
@@ -68,6 +85,12 @@ func _ready() -> void:
 	NetworkManager.network_disconnected.connect(_on_network_reset)
 
 	_refresh_ui(NetworkManager.last_status_message)
+
+
+func _on_menu_button_pressed() -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_button_click"):
+		am.play_button_click()
 
 
 func _on_play_local_pressed() -> void:

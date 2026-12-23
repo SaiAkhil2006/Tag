@@ -29,6 +29,10 @@ var players: Array[CharacterBody2D] = []
 
 
 func _ready() -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("stop_menu_music"):
+		am.stop_menu_music()
+
 	if fall_zone:
 		fall_zone.body_entered.connect(_on_fall_zone_body_entered)
 
@@ -224,3 +228,6 @@ func _respawn_player(p: CharacterBody2D) -> void:
 	else:
 		p.global_position = target_pos
 		p.velocity = Vector2.ZERO
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_respawn"):
+		am.play_respawn()

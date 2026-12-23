@@ -85,6 +85,9 @@ func _on_match_results_ready(results: Dictionary) -> void:
 
 
 func _on_return_to_lobby_pressed() -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am and am.has_method("play_button_click"):
+		am.play_button_click()
 	var nm := get_node_or_null("/root/NetworkManager")
 	if nm and nm.is_network_active():
 		if nm.is_host():
