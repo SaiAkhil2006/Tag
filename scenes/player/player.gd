@@ -37,6 +37,16 @@ extends CharacterBody2D
 @export var jump_cut_multiplier: float = 0.45
 @export var coyote_time: float = 0.12
 @export var jump_buffer_time: float = 0.12
+@export_range(1, 5) var max_jumps: int = 2
+@export var double_jump_velocity: float = -400.0
+
+# Ladder configuration
+@export_group("Ladder")
+@export var climb_speed: float = 190.0
+@export var climb_horizontal_factor: float = 0.65
+@export var climb_center_pull: float = 6.0
+@export var ladder_regrab_cooldown: float = 0.16
+@export var one_way_cap_mask_bit: int = 2
 
 # Network synchronization
 @export_group("Network")
@@ -47,10 +57,16 @@ extends CharacterBody2D
 
 var _coyote_timer: float = 0.0
 var _jump_buffer_timer: float = 0.0
+var _jumps_remaining: int = 2
+var _is_climbing: bool = false
+var _active_ladder: Area2D = null
+var _ladder_regrab_timer: float = 0.0
 
 @onready var tag_detector: Area2D = get_node_or_null("TagDetector")
+@onready var body_collision: CollisionShape2D = get_node_or_null("CollisionShape2D")
 @onready var movement_synchronizer: MultiplayerSynchronizer = get_node_or_null("MovementSynchronizer")
 @onready var visual_synchronizer: MultiplayerSynchronizer = get_node_or_null("VisualSynchronizer")
+@onready var player_camera: Camera2D = get_node_or_null("Camera2D")
 
 
 func _enter_tree() -> void:
@@ -59,6 +75,7 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	sync_position = global_position
+	_jumps_remaining = max_jumps
 	_configure_synchronizers()
 	if tag_detector:
 		tag_detector.area_entered.connect(_on_tag_detector_area_entered)
@@ -94,15 +111,22 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var was_on_floor := is_on_floor()
+	_ladder_regrab_timer = maxf(_ladder_regrab_timer - delta, 0.0)
 
-	_update_timers(delta, was_on_floor)
-	handle_horizontal_movement(delta)
-	handle_jump()
-	apply_gravity(delta * 0.5)
+	_update_ladder_state()
+	if _is_climbing:
+		_process_climbing(delta)
+		move_and_slide()
+		_check_ladder_top_exit()
+	else:
+		_update_timers(delta, was_on_floor)
+		handle_horizontal_movement(delta)
+		handle_jump()
+		apply_gravity(delta * 0.5)
 
-	move_and_slide()
-	apply_gravity(delta * 0.5)
-	_handle_landing(was_on_floor)
+		move_and_slide()
+		apply_gravity(delta * 0.5)
+		_handle_landing(was_on_floor)
 
 	if networked:
 		sync_position = global_position
@@ -167,6 +191,137 @@ func _read_move_direction() -> float:
 	return Input.get_axis(left, right)
 
 
+func _read_vertical_direction() -> float:
+	if not is_local_controlled:
+		return 0.0
+	var up := _action_name("move_up")
+	var down := _action_name("move_down")
+	var has_up := InputMap.has_action(up)
+	var has_down := InputMap.has_action(down)
+	if not has_up and not has_down:
+		return 0.0
+	var dir := 0.0
+	if has_up and Input.is_action_pressed(up):
+		dir -= 1.0
+	if has_down and Input.is_action_pressed(down):
+		dir += 1.0
+	return dir
+
+
+func is_climbing() -> bool:
+	return _is_climbing
+
+
+func _get_overlapping_ladder() -> Area2D:
+	var best: Area2D = null
+	var best_dist := INF
+	var feet_half_h := _get_half_height()
+	var player_rect := Rect2(global_position - Vector2(10.0, feet_half_h), Vector2(20.0, feet_half_h * 2.0))
+	for node in get_tree().get_nodes_in_group("ladders"):
+		var ladder := node as Area2D
+		if ladder == null or not is_instance_valid(ladder):
+			continue
+		var lr: Rect2 = ladder.get_ladder_world_rect() if ladder.has_method("get_ladder_world_rect") else Rect2(ladder.global_position - Vector2(14.0, 70.0), Vector2(28.0, 140.0))
+		if player_rect.intersects(lr):
+			var dist := absf(global_position.x - ladder.global_position.x)
+			if dist < best_dist:
+				best_dist = dist
+				best = ladder
+	return best
+
+
+func _get_half_height() -> float:
+	if body_collision and body_collision.shape is CapsuleShape2D:
+		return (body_collision.shape as CapsuleShape2D).height * 0.5
+	if body_collision and body_collision.shape is RectangleShape2D:
+		return (body_collision.shape as RectangleShape2D).size.y * 0.5
+	return 15.0
+
+
+func _set_climbing(value: bool, ladder: Area2D = null) -> void:
+	_is_climbing = value
+	_active_ladder = ladder if value else null
+	set_collision_mask_value(one_way_cap_mask_bit, not value)
+	if value:
+		_coyote_timer = 0.0
+		_jump_buffer_timer = 0.0
+		_jumps_remaining = max_jumps
+
+
+func _update_ladder_state() -> void:
+	var ladder := _get_overlapping_ladder()
+	var vdir := _read_vertical_direction()
+
+	if _is_climbing:
+		if ladder == null:
+			_set_climbing(false)
+			return
+		_active_ladder = ladder
+		return
+
+	if ladder != null and _ladder_regrab_timer <= 0.0 and vdir != 0.0:
+		var feet_y := global_position.y + _get_half_height()
+		var top_y: float = ladder.get_top_y() if ladder.has_method("get_top_y") else ladder.global_position.y
+		# Allow grabbing upward while below the top, or downward from the top platform.
+		if vdir < 0.0 and feet_y > top_y + 2.0:
+			_set_climbing(true, ladder)
+			velocity.y = vdir * climb_speed
+		elif vdir > 0.0:
+			_set_climbing(true, ladder)
+			velocity.y = vdir * climb_speed
+
+
+func _process_climbing(delta: float) -> void:
+	var hdir := _read_move_direction()
+	var vdir := _read_vertical_direction()
+
+	# Allow jumping off the ladder when jump is a separate key from move_up.
+	if _is_jump_just_pressed() and not _jump_shares_move_up():
+		_set_climbing(false)
+		_ladder_regrab_timer = ladder_regrab_cooldown
+		_jumps_remaining = maxi(max_jumps - 1, 0)
+		velocity.y = jump_velocity
+		if hdir != 0.0:
+			velocity.x = hdir * move_speed
+		return
+
+	velocity.y = vdir * climb_speed
+
+	if hdir != 0.0:
+		velocity.x = move_toward(velocity.x, hdir * move_speed * climb_horizontal_factor, acceleration * delta)
+	elif _active_ladder != null and vdir != 0.0:
+		var dx := _active_ladder.global_position.x - global_position.x
+		velocity.x = clampf(dx * climb_center_pull, -move_speed * 0.5, move_speed * 0.5)
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, deceleration * delta)
+
+
+func _check_ladder_top_exit() -> void:
+	if not _is_climbing or _active_ladder == null:
+		return
+	var vdir := _read_vertical_direction()
+	if vdir < 0.0:
+		var top_y: float = _active_ladder.get_top_y() if _active_ladder.has_method("get_top_y") else _active_ladder.global_position.y
+		var feet_y := global_position.y + _get_half_height()
+		if feet_y <= top_y + 2.0:
+			global_position.y = top_y - _get_half_height()
+			velocity.y = 0.0
+			_set_climbing(false)
+			_ladder_regrab_timer = 0.05
+
+
+func _jump_shares_move_up() -> bool:
+	var jump_act := _action_name("jump")
+	var up_act := _action_name("move_up")
+	if not InputMap.has_action(jump_act) or not InputMap.has_action(up_act):
+		return false
+	for ev in InputMap.action_get_events(jump_act):
+		for up_ev in InputMap.action_get_events(up_act):
+			if ev.is_match(up_ev):
+				return true
+	return false
+
+
 func _is_jump_just_pressed() -> bool:
 	if not is_local_controlled:
 		return false
@@ -184,6 +339,7 @@ func _is_jump_just_released() -> bool:
 func _update_timers(delta: float, on_floor: bool) -> void:
 	if on_floor:
 		_coyote_timer = coyote_time
+		_jumps_remaining = max_jumps
 	else:
 		_coyote_timer = maxf(_coyote_timer - delta, 0.0)
 
@@ -206,10 +362,16 @@ func handle_horizontal_movement(delta: float) -> void:
 
 
 func handle_jump() -> void:
-	if _jump_buffer_timer > 0.0 and _coyote_timer > 0.0:
-		velocity.y = jump_velocity
-		_jump_buffer_timer = 0.0
-		_coyote_timer = 0.0
+	if _jump_buffer_timer > 0.0:
+		if _coyote_timer > 0.0:
+			velocity.y = jump_velocity
+			_jumps_remaining = maxi(max_jumps - 1, 0)
+			_jump_buffer_timer = 0.0
+			_coyote_timer = 0.0
+		elif _jumps_remaining > 0:
+			velocity.y = double_jump_velocity
+			_jumps_remaining -= 1
+			_jump_buffer_timer = 0.0
 
 	# Releasing jump early cuts upward velocity.
 	if _is_jump_just_released() and velocity.y < 0.0:
@@ -224,9 +386,11 @@ func apply_gravity(delta: float) -> void:
 func _handle_landing(was_on_floor: bool) -> void:
 	if is_on_floor():
 		velocity.y = 0.0
+		_jumps_remaining = max_jumps
 		if not was_on_floor and _jump_buffer_timer > 0.0:
 			# Execute buffered jump immediately on the landing frame for consistent height.
 			velocity.y = jump_velocity
+			_jumps_remaining = maxi(max_jumps - 1, 0)
 			_jump_buffer_timer = 0.0
 			_coyote_timer = 0.0
 
@@ -238,6 +402,41 @@ func respawn_at(target_position: Vector2) -> void:
 	sync_velocity = Vector2.ZERO
 	_coyote_timer = 0.0
 	_jump_buffer_timer = 0.0
+	_jumps_remaining = max_jumps
+	_ladder_regrab_timer = 0.0
+	_set_climbing(false)
+	if player_camera and player_camera.enabled:
+		player_camera.reset_smoothing()
+
+
+func enable_camera(bounds: Rect2 = Rect2(), target_zoom: Vector2 = Vector2.ZERO) -> void:
+	if player_camera == null:
+		return
+	if target_zoom.x > 0.0 and target_zoom.y > 0.0:
+		player_camera.zoom = target_zoom
+	set_camera_limits(bounds)
+	player_camera.enabled = true
+	player_camera.make_current()
+	player_camera.reset_smoothing()
+
+
+func disable_camera() -> void:
+	if player_camera == null:
+		return
+	player_camera.enabled = false
+
+
+func set_camera_limits(bounds: Rect2) -> void:
+	if player_camera == null or not bounds.has_area():
+		return
+	player_camera.limit_left = int(floor(bounds.position.x))
+	player_camera.limit_top = int(floor(bounds.position.y))
+	player_camera.limit_right = int(ceil(bounds.end.x))
+	player_camera.limit_bottom = int(ceil(bounds.end.y))
+
+
+func get_camera() -> Camera2D:
+	return player_camera
 
 
 func _check_overlapping_tags() -> void:

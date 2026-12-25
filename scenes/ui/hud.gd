@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 @onready var timer_label: Label = $TimerLabel
+@onready var minimap: Control = get_node_or_null("Minimap")
 @onready var results_panel: PanelContainer = $ResultsPanel
 @onready var winner_label: Label = $ResultsPanel/VBoxContainer/WinnerLabel
 @onready var stats_label: Label = $ResultsPanel/VBoxContainer/StatsLabel
@@ -25,6 +26,30 @@ func _ready() -> void:
 			_on_match_results_ready(gm.last_match_results)
 	else:
 		_update_label(180)
+
+
+func configure_minimap(
+	texture: Texture2D,
+	world_rect: Rect2,
+	players_provider: Callable = Callable(),
+	focus_player: Node2D = null,
+	focus_camera: Camera2D = null
+) -> void:
+	if minimap == null:
+		return
+	if minimap.has_method("configure"):
+		minimap.configure(texture, world_rect, players_provider, focus_player, focus_camera)
+	minimap.visible = true
+
+
+func set_minimap_visible(value: bool) -> void:
+	if minimap:
+		minimap.visible = value
+
+
+func set_minimap_focus(focus_player: Node2D, focus_camera: Camera2D = null) -> void:
+	if minimap and minimap.has_method("set_focus"):
+		minimap.set_focus(focus_player, focus_camera)
 
 
 func _on_match_timer_updated(seconds_remaining: int) -> void:

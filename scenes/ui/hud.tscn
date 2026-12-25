@@ -1,9 +1,19 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scenes/ui/hud.gd" id="1_hud"]
+[ext_resource type="Script" path="res://scenes/ui/minimap.gd" id="2_minimap"]
 
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_hud")
+
+[node name="Minimap" type="Control" parent="."]
+visible = false
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 216.0
+offset_bottom = 128.0
+mouse_filter = 2
+script = ExtResource("2_minimap")
 
 [node name="TimerLabel" type="Label" parent="."]
 anchors_preset = 5
