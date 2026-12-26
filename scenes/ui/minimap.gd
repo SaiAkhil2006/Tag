@@ -8,7 +8,7 @@ class_name Minimap
 @export var camera_rect_color: Color = Color(1.0, 1.0, 1.0, 0.45)
 @export var dot_radius: float = 3.5
 @export var focused_dot_radius: float = 4.5
-@export var show_camera_rect: bool = true
+@export var show_camera_rect: bool = false
 
 var map_texture: Texture2D = null
 var map_world_rect: Rect2 = Rect2()

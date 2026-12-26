@@ -1,11 +1,23 @@
 [gd_scene format=3 uid="uid://cw6te444lmvrc"]
 
-[ext_resource type="Script" path="res://scenes/arena/arena.gd" id="1_arena"]
+[ext_resource type="Script" uid="uid://bejd0rq0u60l" path="res://scenes/arena/arena.gd" id="1_arena"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="2_hud"]
-[ext_resource type="VideoStream" path="res://assets/videos/maps/hell_background.ogv" id="3_hell_bg_video"]
+[ext_resource type="VideoStream" uid="uid://c3rjfse5cg6th" path="res://assets/videos/maps/hell_background.ogv" id="3_hell_bg_video"]
 [ext_resource type="Texture2D" uid="uid://ddn7xa502utik" path="res://assets/images/maps/hell_foreground.png" id="4_hell_fg"]
-[ext_resource type="Script" path="res://scenes/arena/solid_foreground.gd" id="5_solid_fg"]
+[ext_resource type="Script" uid="uid://c1ph5q1wdps22" path="res://scenes/arena/solid_foreground.gd" id="5_solid_fg"]
 [ext_resource type="PackedScene" path="res://scenes/arena/ladder.tscn" id="6_ladder"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_5m3k3"]
+size = Vector2(101, 11.035767)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_l0shs"]
+size = Vector2(157.00006, 16.642853)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_hrh20"]
+size = Vector2(91.00003, 13.042267)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_1qw8b"]
+size = Vector2(127.9234, 11.104889)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_fall"]
 size = Vector2(4000, 120)
@@ -13,7 +25,7 @@ size = Vector2(4000, 120)
 [node name="Arena" type="Node2D" unique_id=538870130]
 script = ExtResource("1_arena")
 
-[node name="MapBackground" type="VideoStreamPlayer" parent="."]
+[node name="MapBackground" type="VideoStreamPlayer" parent="." unique_id=1004461279]
 z_index = -100
 offset_right = 1670.0
 offset_bottom = 942.0
@@ -24,92 +36,109 @@ autoplay = true
 expand = true
 loop = true
 
-[node name="MapForeground" type="Sprite2D" parent="."]
+[node name="MapForeground" type="Sprite2D" parent="." unique_id=1779564524]
 z_index = -50
 position = Vector2(835, 471)
 texture = ExtResource("4_hell_fg")
 script = ExtResource("5_solid_fg")
 ladders_container_path = NodePath("../Ladders")
-pass_through_rects = Array[Rect2]([Rect2(180, 166, 130, 34), Rect2(1425, 166, 132, 32), Rect2(990, 486, 166, 34), Rect2(470, 672, 160, 35), Rect2(1018, 710, 150, 35), Rect2(472, 72, 48, 144), Rect2(1134, 80, 48, 118), Rect2(1016, 76, 26, 90), Rect2(1016, 194, 38, 60), Rect2(1060, 286, 24, 86), Rect2(1124, 378, 36, 46), Rect2(1174, 384, 24, 62), Rect2(490, 356, 82, 34), Rect2(468, 384, 26, 102), Rect2(598, 415, 18, 36), Rect2(528, 514, 22, 74), Rect2(608, 514, 24, 68), Rect2(1386, 566, 26, 68), Rect2(76, 692, 68, 52), Rect2(226, 646, 30, 60), Rect2(210, 738, 28, 48), Rect2(376, 788, 26, 72)])
+pass_through_rects = Array[Rect2]([Rect2(180, 166, 130, 34), Rect2(1425, 166, 132, 32), Rect2(990, 486, 166, 34), Rect2(470, 672, 160, 35), Rect2(1018, 710, 150, 35), Rect2(472, 72, 48, 144), Rect2(1134, 80, 48, 120), Rect2(1137, 63, 11, 17), Rect2(1018, 66, 24, 96), Rect2(1029, 57, 10, 9), Rect2(1008, 157, 10, 5), Rect2(1016, 194, 38, 62), Rect2(1060, 286, 24, 86), Rect2(1124, 378, 36, 46), Rect2(1147, 366, 17, 12), Rect2(1174, 384, 24, 64), Rect2(1198, 392, 10, 56), Rect2(490, 356, 72, 34), Rect2(468, 384, 26, 102), Rect2(476, 379, 14, 5), Rect2(598, 415, 18, 36), Rect2(528, 514, 24, 77), Rect2(606, 514, 26, 66), Rect2(1386, 566, 30, 65), Rect2(76, 692, 68, 52), Rect2(224, 646, 33, 60), Rect2(210, 738, 28, 48), Rect2(376, 788, 26, 72)])
 
-[node name="Ladders" type="Node2D" parent="."]
+[node name="ExtraSolidPlatforms" type="StaticBody2D" parent="MapForeground"]
+collision_mask = 0
 
-[node name="LadderUpperLeft" parent="Ladders" instance=ExtResource("6_ladder")]
+[node name="CollisionShape2D2" type="CollisionShape2D" parent="MapForeground/ExtraSolidPlatforms" unique_id=302353369]
+position = Vector2(-70.5, -189.5)
+scale = Vector2(0.9999998, 0.9967608)
+shape = SubResource("RectangleShape2D_5m3k3")
+debug_color = Color(0, 0.6, 0.69803923, 0)
+
+[node name="CollisionShape2D4" type="CollisionShape2D" parent="MapForeground/ExtraSolidPlatforms" unique_id=1745274020]
+position = Vector2(66.50006, -90.294464)
+scale = Vector2(0.99999964, 0.9967604)
+shape = SubResource("RectangleShape2D_l0shs")
+debug_color = Color(0, 0.6, 0.69803923, 0)
+
+[node name="CollisionShape2D3" type="CollisionShape2D" parent="MapForeground/ExtraSolidPlatforms" unique_id=861745839]
+position = Vector2(-95.5, -106.5)
+scale = Vector2(0.99999964, 0.9967604)
+shape = SubResource("RectangleShape2D_hrh20")
+debug_color = Color(0, 0.6, 0.69803923, 0)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="MapForeground/ExtraSolidPlatforms" unique_id=1769588059]
+position = Vector2(73.168945, -222.9339)
+scale = Vector2(0.9563374, 0.9124087)
+shape = SubResource("RectangleShape2D_1qw8b")
+debug_color = Color(0, 0.6, 0.69803923, 0)
+
+[node name="Ladders" type="Node2D" parent="." unique_id=936039353]
+
+[node name="LadderUpperLeft" parent="Ladders" unique_id=1137554772 instance=ExtResource("6_ladder")]
 position = Vector2(328, 266)
 ladder_size = Vector2(28, 152)
-cutout_width = 26.0
-top_grab_margin = 8.0
 one_way_cap_offsets_y = PackedFloat32Array(10)
 
-[node name="LadderFarLeftUpper" parent="Ladders" instance=ExtResource("6_ladder")]
+[node name="LadderFarLeftUpper" parent="Ladders" unique_id=780256235 instance=ExtResource("6_ladder")]
 position = Vector2(72, 430)
 ladder_size = Vector2(28, 112)
-cutout_width = 26.0
-top_grab_margin = 8.0
 one_way_cap_offsets_y = PackedFloat32Array(8)
 
-[node name="LadderFarLeftMid" parent="Ladders" instance=ExtResource("6_ladder")]
+[node name="LadderFarLeftMid" parent="Ladders" unique_id=1422661717 instance=ExtResource("6_ladder")]
 position = Vector2(208, 451)
 ladder_size = Vector2(28, 106)
-cutout_width = 26.0
-top_grab_margin = 8.0
 one_way_cap_offsets_y = PackedFloat32Array(8)
 
-[node name="LadderCenterTall" parent="Ladders" instance=ExtResource("6_ladder")]
+[node name="LadderCenterTall" parent="Ladders" unique_id=958582945 instance=ExtResource("6_ladder")]
 position = Vector2(910, 626.5)
 ladder_size = Vector2(28, 235)
-cutout_width = 26.0
-top_grab_margin = 8.0
 one_way_cap_offsets_y = PackedFloat32Array(8, 142)
 
-[node name="LadderUpperRight" parent="Ladders" instance=ExtResource("6_ladder")]
+[node name="LadderUpperRight" parent="Ladders" unique_id=2128610246 instance=ExtResource("6_ladder")]
 position = Vector2(1334, 379.5)
 ladder_size = Vector2(28, 125)
-cutout_width = 26.0
-top_grab_margin = 8.0
 one_way_cap_offsets_y = PackedFloat32Array(8)
 
-[node name="SpawnPoints" type="Node2D" parent="."]
+[node name="SpawnPoints" type="Node2D" parent="." unique_id=1712580411]
 
-[node name="Spawn1" type="Marker2D" parent="SpawnPoints"]
+[node name="Spawn1" type="Marker2D" parent="SpawnPoints" unique_id=438711826]
 position = Vector2(80, 169)
 
-[node name="Spawn2" type="Marker2D" parent="SpawnPoints"]
+[node name="Spawn2" type="Marker2D" parent="SpawnPoints" unique_id=750817125]
 position = Vector2(80, 567)
 
-[node name="Spawn3" type="Marker2D" parent="SpawnPoints"]
+[node name="Spawn3" type="Marker2D" parent="SpawnPoints" unique_id=1147900103]
 position = Vector2(144, 851)
 
-[node name="Spawn4" type="Marker2D" parent="SpawnPoints"]
+[node name="Spawn4" type="Marker2D" parent="SpawnPoints" unique_id=77860783]
 position = Vector2(336, 470)
 
-[node name="Spawn5" type="Marker2D" parent="SpawnPoints"]
+[node name="Spawn5" type="Marker2D" parent="SpawnPoints" unique_id=1208923786]
 position = Vector2(576, 348)
 
-[node name="Spawn6" type="Marker2D" parent="SpawnPoints"]
+[node name="Spawn6" type="Marker2D" parent="SpawnPoints" unique_id=2082374818]
 position = Vector2(816, 473)
 
-[node name="Spawn7" type="Marker2D" parent="SpawnPoints"]
+[node name="Spawn7" type="Marker2D" parent="SpawnPoints" unique_id=1609855446]
 position = Vector2(1056, 720)
 
-[node name="Spawn8" type="Marker2D" parent="SpawnPoints"]
+[node name="Spawn8" type="Marker2D" parent="SpawnPoints" unique_id=1180541764]
 position = Vector2(1072, 231)
 
-[node name="Spawn9" type="Marker2D" parent="SpawnPoints"]
+[node name="Spawn9" type="Marker2D" parent="SpawnPoints" unique_id=966641900]
 position = Vector2(1264, 856)
 
-[node name="Spawn10" type="Marker2D" parent="SpawnPoints"]
+[node name="Spawn10" type="Marker2D" parent="SpawnPoints" unique_id=231185248]
 position = Vector2(1328, 301)
 
-[node name="Players" type="Node2D" parent="."]
+[node name="Players" type="Node2D" parent="." unique_id=378246426]
 
-[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="."]
+[node name="MultiplayerSpawner" type="MultiplayerSpawner" parent="." unique_id=424239973]
 spawn_path = NodePath("../Players")
 
-[node name="FallZone" type="Area2D" parent="."]
+[node name="FallZone" type="Area2D" parent="." unique_id=1230243505]
 position = Vector2(836, 1041)
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="FallZone"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="FallZone" unique_id=1559616495]
 shape = SubResource("RectangleShape2D_fall")
 
-[node name="HUD" parent="." instance=ExtResource("2_hud")]
+[node name="HUD" parent="." unique_id=588332895 instance=ExtResource("2_hud")]
